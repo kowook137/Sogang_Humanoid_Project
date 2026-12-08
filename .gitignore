@@ -16,3 +16,6 @@ openpose/models/*.pt
 **/.venv/
 **/__pycache__/
 *.py[cod]
+
+# Large local packages (not for git)
+Berkeley-Humanoid-Lite/*.zip

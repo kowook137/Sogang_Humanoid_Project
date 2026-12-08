@@ -93,3 +93,41 @@ def track_ang_vel_z_world_exp(
     asset = env.scene[asset_cfg.name]
     ang_vel_error = torch.square(env.command_manager.get_command(command_name)[:, 2] - asset.data.root_ang_vel_w[:, 2])
     return torch.exp(-ang_vel_error / std**2)
+
+
+def stand_still_calm(
+    env: ManagerBasedRLEnv,
+    command_name: str,
+    asset_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
+    cmd_threshold: float = 0.1,
+    lin_vel_scale: float = 0.15,
+    ang_vel_scale: float = 0.6,
+    tilt_scale: float | None = None,
+) -> torch.Tensor:
+    """Joint motion (sum |qd|) while the command is zero AND the base is calm.
+
+    The calm gate exp(-(|v_xy|/lin_vel_scale)^2 - (|w_xy|/ang_vel_scale)^2) goes to ~0 when the base is
+    moving or tipping (e.g. after a push), so recovery steps are not penalized; only fidgeting in an
+    already-quiet stance is. Use with a negative weight.
+    """
+    asset = env.scene[asset_cfg.name]
+    standing = torch.norm(env.command_manager.get_command(command_name), dim=1) < cmd_threshold
+    v_xy = torch.norm(asset.data.root_lin_vel_b[:, :2], dim=1)
+    w_xy = torch.norm(asset.data.root_ang_vel_b[:, :2], dim=1)
+    calm = torch.exp(-torch.square(v_xy / lin_vel_scale) - torch.square(w_xy / ang_vel_scale))
+    if tilt_scale is not None:   # 2026-12-04: a leaning base is not calm either -> stepping to recover is free
+        tilt = torch.norm(asset.data.projected_gravity_b[:, :2], dim=1)
+        calm = calm * torch.exp(-torch.square(tilt / tilt_scale))
+    motion = torch.sum(torch.abs(asset.data.joint_vel[:, asset_cfg.joint_ids]), dim=1)
+    return motion * calm * standing
+
+
+def action_smoothness_l2(env, action_name: str = "joint_pos") -> torch.Tensor:
+    """Squared 2nd difference of the raw actions, a_t - 2 a_t-1 + a_t-2 (2026-12-06).
+
+    Targets the real-robot failure: with a 30-40 ms motor torque lag the policy fell into a 6 Hz limit cycle
+    whose targets flipped by 15-40 deg every 2 steps. The 2nd difference of such a flip is ~4x its 1st
+    difference, while a 1.5 Hz gait barely registers, so this hits the chatter without (much) slowing walking
+    (raising action_rate_l2 to -0.01 had stopped walking).
+    """
+    return torch.sum(torch.square(env.action_manager.get_term(action_name).action_second_diff), dim=1)

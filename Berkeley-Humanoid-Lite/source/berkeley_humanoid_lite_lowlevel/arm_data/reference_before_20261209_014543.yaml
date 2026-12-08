@@ -1,0 +1,24 @@
+raw:
+- -0.17569
+- 0.1941
+- -0.07987
+- 0.23572
+- -0.1038
+- 0.18111
+- 0.22488
+- -0.00511
+- 0.05502
+- -0.0001
+saved: '2026-12-09 01:40:37'
+note: arms hanging straight down; raw driver positions (joint rad, gear -15)
+labels:
+- 왼팔 ID1 shoulder_pitch
+- 왼팔 ID2 shoulder_roll
+- 왼팔 ID3 shoulder_yaw
+- 왼팔 ID4 elbow
+- 왼팔 ID5 wrist_yaw
+- 오른팔 ID1 shoulder_pitch
+- 오른팔 ID2 shoulder_roll
+- 오른팔 ID3 shoulder_yaw
+- 오른팔 ID4 elbow
+- 오른팔 ID5 wrist_yaw
